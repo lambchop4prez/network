@@ -49,10 +49,15 @@ kind: BackendTrafficPolicy
 metadata:
   name: envoy
 spec:
-  compression:
-    - type: Brotli
-    - type: Gzip
-    - type: Zstd
+  # EXPERIMENT 2026-12-05 (jellyfin conn-killer investigation): compression
+  # disabled. Clients that send no Accept-Encoding saw the connection killer
+  # fire in passthrough mode, so this is a low-prior suspect — but it is the
+  # only exotic filter in the chain and removing it costs one Flux cycle.
+  # Re-add the three "- type:" lines from git history if the test still fails.
+  # compression:
+  #   - type: Brotli
+  #   - type: Gzip
+  #   - type: Zstd
   connection:
     bufferLimit: 8Mi
   targetSelectors:

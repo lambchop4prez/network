@@ -27,31 +27,39 @@ spec:
             name: servonet-internal-tls
 
 ---
-apiVersion: gateway.envoyproxy.io/v1alpha1
-kind: EnvoyPatchPolicy
-metadata:
-  name: envoy-internal
-spec:
-  jsonPatches:
-    - type: type.googleapis.com/envoy.config.listener.v3.Listener
-      name: networking/envoy-internal/https
-      operation: &operation
-        op: add
-        jsonPath: ..filters[*].typed_config.http_filters[?(@.name=="envoy.filters.http.compressor.zstd")].typed_config
-        value:
-          "@type": type.googleapis.com/envoy.extensions.filters.http.compressor.v3.Compressor
-          choose_first: true
-          compressor_library:
-            name: envoy.compression.zstd.compressor
-            typed_config:
-              "@type": type.googleapis.com/envoy.extensions.compression.zstd.compressor.v3.Zstd
-          response_direction_config:
-            remove_accept_encoding_header: true
-    - type: type.googleapis.com/envoy.config.listener.v3.Listener
-      name: networking/envoy-internal/https-quic
-      operation: *operation
-  targetRef:
-    group: gateway.networking.k8s.io
-    kind: Gateway
-    name: envoy-internal
-  type: JSONPatch
+# EXPERIMENT 2026-12-05 (jellyfin conn-killer investigation):
+# EnvoyPatchPolicy disabled. Data-plane evidence says it is inert: echo
+# responses come back content-encoding: br (BackendTrafficPolicy native
+# compressor list), not this patch's zstd-only config — the jsonPath
+# filter name matches nothing. Removed anyway because a failing jsonPatch
+# can cause control-plane churn / repeated xDS updates on every reconcile.
+# Re-add verbatim from git history (commit before this one) if the
+# conn-killer test still fails after this experiment.
+# apiVersion: gateway.envoyproxy.io/v1alpha1
+# kind: EnvoyPatchPolicy
+# metadata:
+#   name: envoy-internal
+# spec:
+#   jsonPatches:
+#     - type: type.googleapis.com/envoy.config.listener.v3.Listener
+#       name: networking/envoy-internal/https
+#       operation: &operation
+#         op: add
+#         jsonPath: ..filters[*].typed_config.http_filters[?(@.name=="envoy.filters.http.compressor.zstd")].typed_config
+#         value:
+#           "@type": type.googleapis.com/envoy.extensions.filters.http.compressor.v3.Compressor
+#           choose_first: true
+#           compressor_library:
+#             name: envoy.compression.zstd.compressor
+#             typed_config:
+#               "@type": type.googleapis.com/envoy.extensions.compression.zstd.compressor.v3.Zstd
+#           response_direction_config:
+#             remove_accept_encoding_header: true
+#     - type: type.googleapis.com/envoy.config.listener.v3.Listener
+#       name: networking/envoy-internal/https-quic
+#       operation: *operation
+#   targetRef:
+#     group: gateway.networking.k8s.io
+#     kind: Gateway
+#     name: envoy-internal
+#   type: JSONPatch
