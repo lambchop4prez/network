@@ -3,5 +3,5 @@ kind: Kustomization
 resources:
   # - ./bgppeeringpolicy.yaml
   - ./ippool.yaml
-  - ./l3config.yaml
-  # - l2announcementpolicy.yaml
+  # - ./l3config.yaml
+  - l2announcementpolicy.yaml
