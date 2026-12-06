@@ -78,6 +78,12 @@ machine:
     net.core.default_qdisc: fq
     net.core.rmem_max: "67108864"
     net.core.wmem_max: "67108864"
+    # Ignore ICMP redirects: with the LB return routes below, OPNsense forwards
+    # node->client traffic in and out of the same LAN interface and may emit
+    # "client is directly reachable" redirects. Honoring one would silently
+    # re-bypass OPNsense and resurrect the one-way pf state killer.
+    net.ipv4.conf.all.accept_redirects: "0"
+    net.ipv4.conf.default.accept_redirects: "0"
     net.ipv4.neigh.default.gc_thresh1: "4096"
     net.ipv4.neigh.default.gc_thresh2: "8192"
     net.ipv4.neigh.default.gc_thresh3: "16384"
@@ -199,6 +205,19 @@ apiVersion: v1alpha1
 kind: LinkConfig
 name: ethSel0
 mtu: 1500
+routes:
+  # Cilium DSR return-path fix: requests to the 192.168.42.0/24 VIP pool reach
+  # the nodes via OPNsense (BGP), but DSR responses were going direct L2 to
+  # clients on the flat /16. OPNsense pf only ever saw one direction, never
+  # reached ESTABLISHED, and reaped the flow at ~20-50s (jellyfin stream drops,
+  # websocket "network connection was lost"). Routing the client subnet back
+  # through OPNsense makes pf see both directions.
+  - destination: 10.4.20.0/24
+    gateway: 10.4.1.1
+  # Exception: TrueNAS stays direct on-link. Hairpinning NFS/SNMP through
+  # OPNsense would make those flows asymmetric too (nas replies directly on the
+  # flat /16) and the same killer would eat media reads and backups.
+  - destination: 10.4.20.42/32
 ---
 apiVersion: v1alpha1
 kind: TrustedRootsConfig
