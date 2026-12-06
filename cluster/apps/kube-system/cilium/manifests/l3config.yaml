@@ -53,7 +53,7 @@ kind: Service
 metadata:
   name: kube-api
   annotations:
-    lbipam.cilium.io/ips: 192.168.69.120
+    lbipam.cilium.io/ips: 192.168.42.120
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Local
