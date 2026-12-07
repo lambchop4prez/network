@@ -52,14 +52,22 @@ Pin consumers to the published **digest** once it exists.
 
 | Component | Repo | Ref |
 |---|---|---|
-| llama.cpp | `ggml-org/llama.cpp` | `465e49b9cea78a68b9c244ffb48d0ee24a82873d` |
+| llama.cpp | `ggml-org/llama.cpp` | `56354d960f6da37d0de1d52f3cc5254b24298423` (b13041) |
 | rocket-userspace | `gregordinary/rocket-userspace` | `1a181cd69fd98fafa998cfeca963d35cb5f43c46` |
-| ggml-rocket | `gregordinary/ggml-rocket` | `fb3f14e6b0873911af5d209f15f3b84393afbd54` |
+| ggml-rocket | `gregordinary/ggml-rocket` | `320772147108a50630d6cbcb6cbf6e2d48cf68b2` |
 | patches (uAPI header) | `gregordinary/patches` | `314b1b34b561e0b7f92a9893798eda3f3a8abf16` |
 
-The llama.cpp pin is deliberately contemporaneous with the ggml-rocket release
-so its vendored ggml is `GGML_BACKEND_API_VERSION` 2 — the ABI ggml-rocket
-targets. Bump only alongside a ggml-rocket that re-checks the backend vtable.
+The llama.cpp pin (b13041, 2026-12-07) is the first release with Inkling 2 /
+Inkling 2 Mini (looped transformer, `inkling2_loop`) and Qwen4-35B-A3B support,
+plus the engram/PLE lazy offload (`-lzm/--lazy-mode`, `--ple/--shard`) and a
+native `--repack` in llama-bench. It carries `GGML_BACKEND_API_VERSION` 3 (the
+move happened at b11351); the ggml-rocket pin is the revision checked against API
+versions 2 and 3, including the ggml 1.0.0 op renumbering. ggml-rocket's
+`upstream-hosts.yml` CI rebuilds and loads the backend against current llama.cpp
+master with `-DGGML_ROCKET_STRICT_ABI=ON` on every push and Mondays 06:23 UTC —
+and this image compiles the backend against the pinned tree (`HOST_DIR`), so an
+ABI drift fails the build loudly instead of breaking at runtime. Bump the llama.cpp
+and ggml-rocket pins together.
 
 ## License
 

@@ -27,11 +27,11 @@ ARG BASE=debian:trixie-slim
 ARG ROCKET_USERSPACE_REPO=https://github.com/gregordinary/rocket-userspace
 ARG ROCKET_USERSPACE_REF=1a181cd69fd98fafa998cfeca963d35cb5f43c46
 ARG GGML_ROCKET_REPO=https://github.com/gregordinary/ggml-rocket
-ARG GGML_ROCKET_REF=fb3f14e6b0873911af5d209f15f3b84393afbd54
+ARG GGML_ROCKET_REF=320772147108a50630d6cbcb6cbf6e2d48cf68b2
 ARG PATCHES_REPO=https://github.com/gregordinary/patches
 ARG PATCHES_REF=314b1b34b561e0b7f92a9893798eda3f3a8abf16
 ARG LLAMACPP_REPO=https://github.com/ggml-org/llama.cpp
-ARG LLAMACPP_REF=465e49b9cea78a68b9c244ffb48d0ee24a82873d
+ARG LLAMACPP_REF=56354d960f6da37d0de1d52f3cc5254b24298423
 
 # ==============================================================================
 # Stage 1: build
@@ -67,7 +67,8 @@ RUN git clone "${LLAMACPP_REPO}" llama.cpp \
          -DCMAKE_BUILD_TYPE=Release \
          -DGGML_BACKEND_DL=ON -DBUILD_SHARED_LIBS=ON \
          -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+fp16+dotprod \
-         -DLLAMA_CURL=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+         -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+         -DLLAMA_BUILD_APP=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
     && cmake --build llama.cpp/build -j"$(nproc)" \
          --target llama-bench llama-cli llama-server
 
@@ -87,6 +88,7 @@ RUN git clone "${GGML_ROCKET_REPO}" ggml-rocket \
     && cmake -S ggml-rocket -B ggml-rocket/build-dl \
          -DCMAKE_BUILD_TYPE=Release \
          -DGGML_ROCKET_DL=ON \
+         -DGGML_ROCKET_STRICT_ABI=ON \
          -DHOST_DIR=/src/llama.cpp \
          -DGGML_LIB_DIR=/src/llama.cpp/build/bin \
          -DROCKETNPU_DIR=/src/rocket-userspace \

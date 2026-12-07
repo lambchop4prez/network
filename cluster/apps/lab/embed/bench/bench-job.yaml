@@ -14,14 +14,13 @@
 # and re-run it.
 #
 # F16 weights are used wherever published. ggml-rocket only offloads a
-# quantized GGUF when the host's weight repack is OFF, and this llama-bench
-# build (the pinned llama.cpp) exposes no repack flag at all — so a Q8_0 arm
-# silently stays on the CPU and measures nothing (observed: Q8_0 NPU 133 t/s vs
-# CPU 148 t/s, i.e. no win). F16 needs no repack and does offload (Qwen3-0.6B
-# f16: NPU 122 vs CPU 78 t/s). embeddinggemma only ships Q8_0.
-#
-# No --repack/--no-repack: this llama-bench rejects it with
-# "invalid parameter for argument: --repack".
+# quantized GGUF when the host's weight repack is OFF, so the NPU arm runs
+# llama-bench with --repack 0 — native in the v0.2.0 image's llama.cpp pin
+# (b13041); the old LLAMA_ARG_REPACK=0 env hack is gone with it. Before the
+# flag existed a Q8_0 arm silently stayed on the CPU and measured nothing
+# (observed: Q8_0 NPU 133 t/s vs CPU 148 t/s, i.e. no win); with --repack 0
+# the embeddinggemma Q8_0 arm finally offloads. F16 needs no repack and does
+# offload (Qwen3-0.6B f16: NPU 122 vs CPU 78 t/s).
 #
 # -ub 2048: encoder architectures (bert / xlm-r / gemma-embedding) assert
 # "encoder requires n_ubatch >= n_tokens" and abort at pp2048 with the default
@@ -49,7 +48,7 @@ spec:
         npu.rocket-stack/enabled: "true"
       containers:
         - name: bench
-          image: ghcr.io/lambchop4prez/rocket-runtime:v0.1.0
+          image: ghcr.io/lambchop4prez/rocket-runtime:v0.2.0
           command: ["bash", "-c"]
           args:
             - |
@@ -70,9 +69,9 @@ spec:
                   fi
                   mv "$f.part" "$f"
                 fi
-                echo "########## $file : NPU ##########"
+                echo "########## $file : NPU (--repack 0) ##########"
                 if ! GGML_BACKEND_PATH=/opt/rocket/libggml-rocket.so \
-                     llama-bench -m "$f" -p 512,2048 -n 0 -r 3 -ub 2048; then
+                     llama-bench --repack 0 -m "$f" -p 512,2048 -n 0 -r 3 -ub 2048; then
                   echo "llama-bench (NPU) failed for $file"; status=1
                 fi
                 echo "########## $file : CPU ##########"

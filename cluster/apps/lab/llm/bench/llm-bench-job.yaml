@@ -1,6 +1,7 @@
 ---
 # RK1 "light tier" sweep — can this board host Honcho's background generation
-# roles (deriver / summary / dream)?
+# roles (deriver / summary / dream)? Plus two new-arch probes: Inkling 2 Mini
+# (a looped transformer) and Qwen4-35B-A3B (MoE with engram/PLE n-gram tables).
 #
 # The question is decode-bound: the RK3588 NPU accelerates prefill only, so it
 # moves time-to-first-token, not tokens/s out. llama-bench reports both.
@@ -8,14 +9,24 @@
 #   kubectl -n lab logs -f job/llm-lab-bench
 #
 # Arms:
-#   NPU = GGML_BACKEND_PATH set AND LLAMA_ARG_REPACK=0 (llama-server exposes
-#         -nr/--no-repack; llama-bench has no such flag but honours the env var
-#         that the arg registration reads). This is the config you would
-#         actually deploy for NPU prefill on a quantized model.
+#   NPU = GGML_BACKEND_PATH set AND --repack 0 (a native llama-bench flag
+#         since the v0.2.0 image's b13041 pin; the old LLAMA_ARG_REPACK=0
+#         env hack is gone). This is the config you would actually deploy for
+#         NPU prefill on a quantized model. Note ggml-rocket claims ops, not
+#         architectures: ops new to inkling2_loop/qwen4exp (e.g. the KV
+#         row-list attention) decline to the NPU and fall back to CPU, so the
+#         NPU arm measures partial offload — that is the finding.
 #   CPU = the same image, backend unset, default repack.
 #
-# Q4_K_M: it is the point of the exercise — F16 decode on this board is ~3 t/s,
-# far too slow for generation. Q4 decode is ~10 t/s.
+# The two new archs also sweep -lzm off,on — the engram/PLE lazy offload, the
+# memory-vs-latency knob for their n-gram tables; llama-bench emits one CSV row
+# per mode. Sizes: Inkling-2-Mini IQ4_NL is 17.6 GB (single file); Qwen4-35B-A3B
+# UD-IQ1_S is 21.3 GB in two shards, both downloaded flat into /models, -m
+# taking shard 1 and llama.cpp resolving the sibling. On a 32 GB board the
+# models are resident one at a time (this loop is sequential).
+#
+# Q4_K_M for the legacy three: it is the point of the exercise — F16 decode on
+# this board is ~3 t/s, far too slow for generation. Q4 decode is ~10 t/s.
 #
 # Reads -n 128 (decode) as well as -p 512 (prefill); decode should be a tie
 # between arms because it never leaves the CPU.
@@ -30,7 +41,9 @@ metadata:
     kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 10800
+  # 6h: the two new models add ~39 GB of downloads on a cold PVC, and the
+  # new-arch arms run twice each (-lzm off,on).
+  activeDeadlineSeconds: 21600
   template:
     metadata:
       labels:
@@ -41,33 +54,54 @@ spec:
         npu.rocket-stack/enabled: "true"
       containers:
         - name: bench
-          image: ghcr.io/lambchop4prez/rocket-runtime:v0.1.0
+          image: ghcr.io/lambchop4prez/rocket-runtime:v0.2.0
           command: ["bash", "-c"]
           args:
             - |
               set -uo pipefail
               status=0
+              # name|url(s) — space-separated urls = split GGUF shards. The
+              # unquoted $urls expansion is deliberate (urls contain no spaces).
               for spec in \
                 "Qwen3-4B-Q4_K_M.gguf|https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf" \
                 "Phi-4-mini-instruct-Q4_K_M.gguf|https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/main/Phi-4-mini-instruct-Q4_K_M.gguf" \
-                "Llama-3.2-3B-Instruct-Q4_K_M.gguf|https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf"; do
-                file="${spec%%|*}"; url="${spec##*|}"
+                "Llama-3.2-3B-Instruct-Q4_K_M.gguf|https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf" \
+                "Inkling-2-Mini-IQ4_NL.gguf|https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF/resolve/main/Inkling-2-Mini-IQ4_NL.gguf" \
+                "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf"; do
+                file="${spec%%|*}"; urls="${spec##*|}"
                 f="/models/$file"
-                if [ ! -s "$f" ]; then
-                  echo "downloading $url"
-                  if ! curl -fL --retry 5 --retry-all-errors -C - -o "$f.part" "$url"; then
+                # New archs get the engram/PLE lazy-offload sweep; -lzm takes a
+                # comma-separated list and llama-bench emits one row per mode.
+                lzm=""
+                case "$file" in
+                  Inkling-2-Mini-*|Qwen4-35B-A3B-*) lzm="-lzm off,on" ;;
+                esac
+                missing=0
+                for u in $urls; do
+                  [ -s "/models/${u##*/}" ] || missing=1
+                done
+                if [ "$missing" = 1 ]; then
+                  dl_fail=0
+                  for u in $urls; do
+                    [ -s "/models/${u##*/}" ] && continue
+                    echo "downloading $u"
+                    if ! curl -fL --retry 5 --retry-all-errors -C - -o "/models/${u##*/}.part" "$u"; then
+                      echo "download failed: $u"; dl_fail=1; break
+                    fi
+                    mv "/models/${u##*/}.part" "/models/${u##*/}"
+                  done
+                  if [ "$dl_fail" = 1 ]; then
                     echo "SKIP $file (download failed)"; status=1; continue
                   fi
-                  mv "$f.part" "$f"
                 fi
-                echo "########## $file : NPU (-nr prefill offload) ##########"
-                if ! LLAMA_ARG_REPACK=0 GGML_BACKEND_PATH=/opt/rocket/libggml-rocket.so \
-                     llama-bench -m "$f" -p 512 -n 128 -r 3 -ub 2048; then
+                echo "########## $file : NPU (--repack 0) ##########"
+                if ! GGML_BACKEND_PATH=/opt/rocket/libggml-rocket.so \
+                     llama-bench --repack 0 $lzm -m "$f" -p 512 -n 128 -r 3 -ub 2048; then
                   echo "llama-bench (NPU) failed for $file"; status=1
                 fi
                 echo "########## $file : CPU (default repack) ##########"
                 if ! env -u GGML_BACKEND_PATH \
-                     llama-bench -m "$f" -p 512 -n 128 -r 3 -ub 2048; then
+                     llama-bench $lzm -m "$f" -p 512 -n 128 -r 3 -ub 2048; then
                   echo "llama-bench (CPU) failed for $file"; status=1
                 fi
               done
