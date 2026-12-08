@@ -25,7 +25,7 @@ ARG BASE=debian:trixie-slim
 
 # ---- build args (pinned upstream sources) ------------------------------------
 ARG ROCKET_USERSPACE_REPO=https://github.com/gregordinary/rocket-userspace
-ARG ROCKET_USERSPACE_REF=1a181cd69fd98fafa998cfeca963d35cb5f43c46
+ARG ROCKET_USERSPACE_REF=12254e48d965abe50b643109f14f9e0f318eeac6
 ARG GGML_ROCKET_REPO=https://github.com/gregordinary/ggml-rocket
 ARG GGML_ROCKET_REF=320772147108a50630d6cbcb6cbf6e2d48cf68b2
 ARG PATCHES_REPO=https://github.com/gregordinary/patches

@@ -53,9 +53,16 @@ Pin consumers to the published **digest** once it exists.
 | Component | Repo | Ref |
 |---|---|---|
 | llama.cpp | `ggml-org/llama.cpp` | `56354d960f6da37d0de1d52f3cc5254b24298423` (b13041) |
-| rocket-userspace | `gregordinary/rocket-userspace` | `1a181cd69fd98fafa998cfeca963d35cb5f43c46` |
+| rocket-userspace | `gregordinary/rocket-userspace` | `12254e48d965abe50b643109f14f9e0f318eeac6` |
 | ggml-rocket | `gregordinary/ggml-rocket` | `320772147108a50630d6cbcb6cbf6e2d48cf68b2` |
 | patches (uAPI header) | `gregordinary/patches` | `314b1b34b561e0b7f92a9893798eda3f3a8abf16` |
+
+Bump ggml-rocket and rocket-userspace **together**: ggml-rocket's CI checks
+rocket-userspace out from main, so its green builds mask a stale userspace pin
+here — the v0.2.0 build failed on exactly that (`rocket_f32_dst` and friends,
+added 2026-12-01, missing from the pre-bump pin). The uAPI header pin is
+independent: the newer BO-range ioctls the userspace sources use carry
+`#ifndef` fallbacks and are runtime-probed against the kernel.
 
 The llama.cpp pin (b13041, 2026-12-07) is the first release with Inkling 2 /
 Inkling 2 Mini (looped transformer, `inkling2_loop`) and Qwen4-35B-A3B support,
