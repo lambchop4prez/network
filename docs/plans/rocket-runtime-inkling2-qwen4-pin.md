@@ -227,3 +227,23 @@ Bench-job content updates (same change or follow-up, see Open questions):
    two shards; both with a `-lzm off,on` engram lazy-offload sweep)
 3. **Ship:** one commit (Dockerfile + README + all 3 manifests), tag
    `rocket-runtime-v0.2.0` ✓
+
+## Post-mortem: the first v0.2.0 build failed
+
+The build failed at the ggml-rocket compile, not the ggml ABI (llama.cpp b13041
+built clean): ggml-rocket 3207721 needs `rocket_f32_dst`,
+`rocket_matmul_fp16_stream_f32`, `rocket_matmul_fp16_prepacked_f32` and
+`ROCKET_E_RANGE` — all added to rocket-userspace on 2026-12-01 (the fp16
+matmul destination batch), missing from the Dockerfile's stale `1a181cd6` pin.
+**Lesson:** ggml-rocket's CI
+checks rocket-userspace out from main, so its green builds mask a stale userspace
+pin downstream — bump the two together, always (README now says so). Fix:
+`ROCKET_USERSPACE_REF` → `12254e48` (userspace main head; ggml-rocket@3207721's
+CI passed against it 2026-12-07). No new build deps; `patches` uAPI header pin
+unchanged (the BO-range ioctls carry `#ifndef` fallbacks, runtime-probed).
+Rebuilt via tag move (nothing published from the broken tag): run
+https://github.com/lambchop4prez/network/actions/runs/47982579680 — success,
+`ghcr.io/lambchop4prez/rocket-runtime:v0.2.0` digest
+`sha256:3e86345cfeb3689c6909b8cbd0f55b9903b34282527d23a095a744a201eaa1cc`.
+Rollout note: the RWO models PVC forced scaling `deploy/embed-lab` to 0 replicas
+while the bench Jobs hold the PVC/NPU; Flux reconciles it back afterwards.
