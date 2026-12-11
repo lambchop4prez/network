@@ -2,9 +2,9 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: macbook-Qwen4-35B-A3B
+  name: macbook-qwen4-35b-a3b
 spec:
-  modelName: macbook-Qwen4-35B-A3B
+  modelName: macbook-qwen4-35b-a3b
   params:
     model: openai/Qwen4-35B-A3B-oQ8e-mtp
     apiBase: http://Tims-MacBook-Pro.lan:8899/v1
