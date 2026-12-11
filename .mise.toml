@@ -9,7 +9,7 @@ _.file = ["{{config_root}}/.secrets.env"]
 postinstall = "just setup"
 
 [tools]
-"python" = "3.15.2"
+"python" = "3.15.3"
 "aqua:casey/just" = "1.59.0"
 "aqua:cilium/cilium-cli" = "0.20.3"
 "aqua:cli/cli" = "2.106.1"
@@ -31,12 +31,12 @@ postinstall = "just setup"
 "aqua:charmbracelet/gum" = "2.0.2"
 "aqua:mitsuhiko/minijinja" = "3.1.0"
 "aqua:crate-ci/typos" = "1.53.0"
-fnox = "1.51.0"
+fnox = "1.52.0"
 rust = "latest"
 oxfmt = "0.75.0"
 lefthook = "2.3.2"
 # @yarnpkg/libzip@3.2.2 (transitive, Yarn support unused here) lacks provenance; published manually by arcanis. Review/remove exclusion if republished with provenance.
-"npm:renovate" = { version = "45.17.1", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
+"npm:renovate" = { version = "45.25.3", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
 zizmor = "1.33.1"
 actionlint = "1.7.12"
 gitleaks = "latest"
