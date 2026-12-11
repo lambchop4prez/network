@@ -4,6 +4,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ./macbook-qwen38-flash-next.yaml
+  - ./macbook-qwen4-35B-A3B.yaml
   - ./macbook-qwen38-27b.yaml
   - ./macbook-gpt-oss-20b.yaml
   - ./cloud-qwen-38-flash.yaml
