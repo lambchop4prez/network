@@ -35,11 +35,26 @@ spec:
               - gateway
               - run
             env:
+              S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES: "1"
               API_SERVER_ENABLED: "true"
               # Kubelet probes cannot reach a loopback bind, so the API server
               # binds 0.0.0.0 inside the pod; API_SERVER_KEY (secret) guards
               # it. Reachable on the LAN via the LoadBalancer service below.
               API_SERVER_HOST: "0.0.0.0"
+              HERMES_DASHBOARD: "true"
+              HERMES_DASHBOARD_HOST: 0.0.0.0
+              HERMES_DASHBOARD_PORT: "9119"
+              HERMES_DISABLE_LAZY_INSTALLS: "true"
+              HERMES_HOME: /opt/data
+              HERMES_WRITE_SAFE_ROOT: /opt/data
+              HOME: /opt/data
+              PATH: /opt/data/shared/bin:/opt/data/.local/bin:/opt/data/.local/share/mise/shims:/opt/mise:/opt/hermes/.venv/bin:/opt/hermes/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              MISE_CACHE_DIR: /opt/data/.cache/mise
+              MISE_CONFIG_DIR: /opt/data/.config/mise
+              MISE_DATA_DIR: /opt/data/.local/share/mise
+              MISE_STATE_DIR: /opt/data/.local/state/mise
+              MISE_CONFIG_FILE: /opt/data/shared/mise.toml
+              SEARXNG_URL: http://searxng.selfhosted.svc.servonet.lan:8080
             envFrom:
               - secretRef:
                   name: hermes-secrets
@@ -47,115 +62,56 @@ spec:
               - secretRef:
                   name: hermes-litellm-key
             probes:
-              liveness: &probes
+              # A fresh cron ticker heartbeat (written every 60s by the gateway) is required.
+              liveness:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /health
-                    port: &port 8642
-                  initialDelaySeconds: 0
-                  periodSeconds: 10
-                  timeoutSeconds: 3
+                  exec:
+                    command: &healthcheck
+                      - /bin/sh
+                      - -c
+                      - >-
+                        hb=$(cut -d. -f1 /opt/data/cron/ticker_heartbeat) &&
+                        [ $(( $(date +%s) - hb )) -lt 300 ]
                   failureThreshold: 3
-              readiness: *probes
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  failureThreshold: 3
+                  exec:
+                    command: *healthcheck
+                  periodSeconds: 10
+                  timeoutSeconds: 5
               startup:
                 enabled: true
+                custom: true
                 spec:
-                  httpGet:
-                    path: /health
-                    port: 8642
-                  failureThreshold: 24
-                  periodSeconds: 5
+                  exec:
+                    command: *healthcheck
+                  failureThreshold: 30
+                  periodSeconds: 10
+                  timeoutSeconds: 5
             resources:
               requests:
                 cpu: 250m
                 memory: 1Gi
               limits:
                 memory: 2Gi
-          dashboard:
-            image: *image
-            # `hermes dashboard` binds 127.0.0.1 by default; 0.0.0.0 is required
-            # so envoy-internal can reach it. A non-loopback bind engages the
-            # auth gate, which FAILS CLOSED at startup unless the basic-auth
-            # env vars are present in hermes-secrets.
-            args:
-              - dashboard
-              - --host
-              - 0.0.0.0
-              - --no-open
-            env:
-              # Host-header guard + OAuth callback origin behind envoy.
-              HERMES_DASHBOARD_PUBLIC_URL: "https://hermes.servonet.lan"
-              # Trust the step-ca root for OIDC discovery at id.servonet.lan
-              # (node trust does not apply inside the container).
-              REQUESTS_CA_BUNDLE: /etc/hermes/ca/ca.crt
-              SSL_CERT_FILE: /etc/hermes/ca/ca.crt
-            envFrom:
-              - secretRef:
-                  name: hermes-secrets
-              # Virtual key written by litellm-operator (LITELLM_API_KEY).
-              - secretRef:
-                  name: hermes-litellm-key
-            probes:
-              liveness: &dashboardProbes
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /api/status
-                    port: &dashboardPort 9119
-                  initialDelaySeconds: 5
-                  periodSeconds: 10
-                  timeoutSeconds: 3
-                  failureThreshold: 3
-              readiness: *dashboardProbes
-              startup:
-                enabled: true
-                spec:
-                  httpGet:
-                    path: /api/status
-                    port: 9119
-                  failureThreshold: 24
-                  periodSeconds: 5
-            resources:
-              requests:
-                cpu: 100m
-                memory: 256Mi
-              limits:
-                memory: 1Gi
-        initContainers:
-          seed:
-            image: *image
-            command:
-              - /bin/sh
-              - -c
-            args:
-              - |
-                if [ ! -f /opt/data/config.yaml ]; then
-                  cp /seed/config.yaml /opt/data/config.yaml
-                  chown 10000:10000 /opt/data/config.yaml 2>/dev/null || true
-                  echo "seeded /opt/data/config.yaml"
-                else
-                  echo "config.yaml already present; seed skipped"
-                fi
     service:
       app:
-        controller: *app
-        type: LoadBalancer
-        annotations:
-          lbipam.cilium.io/ips: 192.168.42.106
-        externalTrafficPolicy: Local
         ports:
-          http:
-            port: *port
-      dashboard:
-        controller: *app
-        ports:
-          http:
-            port: *dashboardPort
+          webapp:
+            appProtocol: kubernetes.io/wss
+            port: 9120
+          dashboard:
+            appProtocol: kubernetes.io/wss
+            port: 9119
     route:
-      dashboard:
+      webapp:
         hostnames:
           - "hermes.servonet.lan"
         parentRefs:
@@ -163,8 +119,20 @@ spec:
             namespace: networking
         rules:
           - backendRefs:
-              - identifier: dashboard
-                port: *dashboardPort
+              - identifier: app
+                port: webapp
+            timeouts:
+              request: 0s
+      dashboard:
+        hostnames:
+          - "hermes-dash.servonet.lan"
+        parentRefs:
+          - name: envoy-internal
+            namespace: networking
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: dashboard
     persistence:
       data:
         existingClaim: hermes
@@ -176,13 +144,23 @@ spec:
               - path: /opt/data
             seed:
               - path: /opt/data
-      seed-config:
+      config:
         type: configMap
-        name: hermes-seed-config
+        name: hermes-config
         advancedMounts:
           hermes:
-            seed:
-              - path: /seed
+            app:
+              - path: /etc/hermes
+                readOnly: true
+      mise:
+        type: image
+        image: ghcr.io/jdx/mise:2026.12.6
+        advancedMounts:
+          hermes:
+            app:
+              - path: /opt/mise
+                subPath: usr/local/bin
+                readOnly: true
       ca-bundle:
         type: configMap
         name: hermes-ca-bundle
@@ -190,3 +168,11 @@ spec:
           hermes:
             dashboard:
               - path: /etc/hermes/ca
+      run:
+        type: emptyDir
+        globalMounts:
+          - path: /run
+      tmpfs:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

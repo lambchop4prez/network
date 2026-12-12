@@ -12,7 +12,7 @@ data:
   config.yaml: |
     model:
       provider: litellm
-      model: macbook-qwen38-flash-next
+      model: macbook-qwen4-35b-a3b
     providers:
       litellm:
         base_url: http://litellm.mlops.svc.cluster.local:4000/v1

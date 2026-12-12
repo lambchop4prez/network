@@ -1,0 +1,30 @@
+model:
+  provider: litellm
+  model: macbook-qwen4-35b-a3b
+
+providers:
+  litellm:
+    base_url: http://litellm.mlops.svc.cluster.local:4000/v1
+    key_env: LITELLM_API_KEY
+    transport: chat_completions
+
+toolsets:
+  - hermes-cli
+
+terminal:
+  backend: local
+  cwd: /opt/data/workspace
+  timeout: 180
+  env_passthrough:
+    - SEARXNG_URL
+
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+
+webapp:
+  enabled: true
+  host: 0.0.0.0
+  port: 9120
+  public_url: https://hermes.servonet.lan
