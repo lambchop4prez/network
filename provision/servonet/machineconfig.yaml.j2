@@ -162,6 +162,32 @@ cluster:
       apiVersion: audit.k8s.io/v1
       kind: Policy
       rules:
+        # High-volume, low-value signals: health/scrape endpoints.
+        - level: None
+          nonResourceURLs:
+            - /metrics
+            - /healthz*
+            - /readyz*
+            - /livez*
+        # HA/leader-election and service plumbing chatter.
+        - level: None
+          verbs: [get, list, watch]
+          resources:
+            - group: coordination.k8s.io
+              resources: [leases]
+            - group: discovery.k8s.io
+              resources: [endpointslices]
+            - group: ""
+              resources: [events]
+        # Authn self-checks and SA token minting.
+        - level: None
+          verbs: [create]
+          resources:
+            - group: authentication.k8s.io
+              resources: [selfsubjectreviews]
+            - group: authentication.k8s.io
+              resources: [serviceaccounts/token]
+        # Everything else stays fully audited.
         - level: Metadata
   coreDNS:
     disabled: true
