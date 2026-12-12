@@ -55,6 +55,10 @@ spec:
               MISE_STATE_DIR: /opt/data/.local/state/mise
               MISE_CONFIG_FILE: /opt/data/shared/mise.toml
               SEARXNG_URL: http://searxng.selfhosted.svc.servonet.lan:8080
+              # Trust the step-ca root for OIDC discovery at id.servonet.lan
+              # (node trust does not apply inside the container).
+              REQUESTS_CA_BUNDLE: /etc/hermes/ca/ca.crt
+              SSL_CERT_FILE: /etc/hermes/ca/ca.crt
             envFrom:
               - secretRef:
                   name: hermes-secrets
