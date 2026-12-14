@@ -31,7 +31,7 @@ spec:
           requests:
             storage: 1Gi
         storageClassName: ceph-block
-  tlsSecretName: idm-tls
+  tlsSecretName: idm-tls-secret
   gateway:
     parentRefs:
       - name: envoy-internal
