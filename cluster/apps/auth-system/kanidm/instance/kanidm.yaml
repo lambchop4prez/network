@@ -1,0 +1,44 @@
+---
+apiVersion: kaniop.rs/v1beta1
+kind: Kanidm
+metadata:
+  name: sso
+spec:
+  disableUpgradeChecks: true
+  domain: idm.servonet.lan
+  origin: https://idm.servonet.lan
+  replicaGroups:
+    - name: default
+      replicas: 1
+      primaryNode: true
+      resources:
+        requests:
+          cpu: 10m
+        limits:
+          cpu: "2"
+          memory: 512Mi
+  image: kanidm/server:1.12.3
+  logLevel: info
+  groupNamespaceSelector: {}
+  oauth2ClientNamespaceSelector: {}
+  serviceAccountNamespaceSelector: {}
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes:
+          - "ReadWriteOnce"
+        resources:
+          requests:
+            storage: 1Gi
+        storageClassName: ceph-block
+  tlsSecretName: idm-tls
+  gateway:
+    parentRefs:
+      - name: envoy-internal
+        namespace: networking
+    hostnames:
+      - idm.servonet.lan
+    backendTlsPolicy:
+      validation:
+        hostnames: idm.servonet.lan
+        wellKnownCaCertificates: System

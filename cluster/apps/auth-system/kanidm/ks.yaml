@@ -1,0 +1,41 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app kaniop
+  namespace: flux-system
+spec:
+  targetNamespace: auth-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  interval: 10m
+  path: "./cluster/apps/auth-system/kanidm/operator"
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: network
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app kanidm
+  namespace: flux-system
+spec:
+  targetNamespace: auth-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  interval: 10m
+  path: "./cluster/apps/auth-system/kanidm/instance"
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: network
+  wait: true
+  dependsOn:
+    - name: kaniop
+    - name: rook-cluster
