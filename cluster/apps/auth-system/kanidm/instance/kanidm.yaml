@@ -40,5 +40,4 @@ spec:
       - idm.servonet.lan
     backendTlsPolicy:
       validation:
-        hostnames: idm.servonet.lan
         wellKnownCaCertificates: System
