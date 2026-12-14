@@ -38,3 +38,6 @@ spec:
         namespace: networking
     hostnames:
       - idm.servonet.lan
+    backendTlsPolicy:
+      validation:
+        wellKnownCaCertificates: System
