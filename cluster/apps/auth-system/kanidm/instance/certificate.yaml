@@ -9,8 +9,8 @@ spec:
     - idm.servonet.lan
   duration: 160h
   issuerRef:
-    kind: ClusterIssuer
-    name: letsencrypt-production
+    kind: StepClusterIssuer
+    name: step
   privateKey:
     algorithm: ECDSA
     size: 384
