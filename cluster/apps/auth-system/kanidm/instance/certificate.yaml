@@ -9,6 +9,7 @@ spec:
     - idm.servonet.lan
   duration: 160h
   issuerRef:
+    group: certmanager.step.sm
     kind: StepClusterIssuer
     name: step
   privateKey:
