@@ -15,6 +15,6 @@ spec:
     algorithm: ECDSA
     size: 384
     rotationPolicy: Always
-  secretName: idm-bjw-s-dev-tls
+  secretName: idm-tls
   usages:
     - digital signature
