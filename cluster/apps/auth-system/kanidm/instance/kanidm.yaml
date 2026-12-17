@@ -40,4 +40,10 @@ spec:
       - idm.servonet.lan
     backendTlsPolicy:
       validation:
-        wellKnownCaCertificates: System
+        # Internal step-ca root (CN=Homelab Lan) — not in the system trust
+        # store, so reference the CA bundle ConfigMap instead of
+        # wellKnownCaCertificates: System (see ca-bundle.yaml).
+        caCertificateRefs:
+          - group: ""
+            kind: ConfigMap
+            name: kanidm-ca-bundle
