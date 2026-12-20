@@ -99,10 +99,6 @@ spec:
             devices:
               - name: "/dev/disk/by-id/nvme-MTFDHBA1T0TDV-1AZ1AABHA_UJUNE01ZRG1SV1-part5"
 
-          - name: "tom-44dd"
-            devices:
-              - name: "/dev/disk/by-id/nvme-TEAM_TM8FP6001T_TPBF2308210070101183"
-
           - name: "tom-c86c"
             devices:
               - name: "/dev/disk/by-id/nvme-MTFDHBA1T0TDV-1AZ1AABHA_UJUNE01HPG8YYS-part5"
