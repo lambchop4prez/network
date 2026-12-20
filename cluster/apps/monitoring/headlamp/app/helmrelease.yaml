@@ -27,6 +27,8 @@ spec:
             kubectl config set-context main --cluster=main --user=main
             kubectl config use-context main
         env:
+          - name: HOME
+            value: /tmp # ghcr.io/dtzar/helm-kubectl bakes in HOME=/dev/null; kubectl config then dies on /dev/null/.kube
           - name: KUBERNETES_SERVICE_HOST
             value: 10.0.0.150
           - name: KUBERNETES_SERVICE_PORT
