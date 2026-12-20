@@ -5,11 +5,12 @@ kind: HelmRelease
 metadata:
   name: tuppr
 spec:
+  suspend: true # disabled 2026-12-20 for the NVMe migration (pending upgrades must not run mid-flight)
   interval: 10m
   chartRef:
     kind: OCIRepository
     name: tuppr
   values:
-    replicaCount: 2
+    replicaCount: 0 # was 2; re-enable together with the KS suspends
     serviceMonitor:
       enabled: true
