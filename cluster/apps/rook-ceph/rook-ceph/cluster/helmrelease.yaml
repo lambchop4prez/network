@@ -91,10 +91,6 @@ spec:
         config:
           osdsPerDevice: "1"
         nodes:
-          - name: "tom-7110"
-            devices:
-              - name: "/dev/disk/by-id/nvme-MTFDHBA1T0TDV-1AZ1AABHA_UJUNE01ZRG1SV1"
-
           - name: "tom-44dd"
             devices:
               - name: "/dev/disk/by-id/nvme-TEAM_TM8FP6001T_TPBF2308210070101183"
