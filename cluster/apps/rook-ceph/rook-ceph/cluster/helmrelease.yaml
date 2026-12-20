@@ -91,6 +91,14 @@ spec:
         config:
           osdsPerDevice: "1"
         nodes:
+          # OSD lives on a carved partition: the NVMe also hosts the Talos system
+          # volumes (ETCD/CRI/KUBELET/LOG, p1-p4) since the 2026-12 NVMe migration;
+          # p5 is the raw bluestore OSD partition. See
+          # provision/servonet/nvme-system-volumes-plan.md.
+          - name: "tom-7110"
+            devices:
+              - name: "/dev/disk/by-id/nvme-MTFDHBA1T0TDV-1AZ1AABHA_UJUNE01ZRG1SV1-part5"
+
           - name: "tom-44dd"
             devices:
               - name: "/dev/disk/by-id/nvme-TEAM_TM8FP6001T_TPBF2308210070101183"
