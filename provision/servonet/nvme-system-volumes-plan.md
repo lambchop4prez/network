@@ -112,6 +112,43 @@ cache). Results:
 
 ## Per-node migration (suggested order: tom-7110 → tom-c86c → tom-44dd)
 
+### ⚠️ Incident lessons (2026-12-20, tom-7110 pass — apply to c86c/44dd passes)
+
+1. **Pre-wipe the NVMe before reinstalling.** The old OSD's bluestore signatures make
+   the installer's volume manager reject the disk ("no disks matched for volume … 1 has
+   wrong format") and system volumes never provision. While the OLD node is still up
+   (after its OSD is out+purged): `talosctl --nodes <ip> wipe disk nvme0n1`. On a
+   already-booted node the volume manager live-reprovisions after the wipe (no reboot
+   needed — verified on 7110). `install.wipe: true` only wipes the INSTALL disk (eMMC).
+2. **Remove the tuppr taint before any rook storage-spec edit.** tuppr taints nodes
+   `tuppr.home-operations.com/outdated:PreferNoSchedule` while an upgrade is pending;
+   rook's node validation rejects ANY non-tolerated taint → "0 of the N storage nodes
+   are valid" / "placement settings do not match" / OSDs never provision. Fix:
+   `kubectl taint nodes --all tuppr.home-operations.com/outdated-` (+ operator restart
+   if it doesn't pick up).
+3. **rook 1.21.5 redeploys OSD pods (new activation init containers) when the
+   CephCluster storage spec changes.** Their `ceph-volume` activate probes EVERY block
+   device including RBD mappings — if the cluster is degraded at that moment, reads to
+   rbd devices with inactive PGs hang in D-state forever → the redeployed OSD can never
+   activate (deadlock: osd down → PGs inactive → rbd probe hang → osd can't return).
+   **Only edit the storage spec when ≥2 OSDs are up and PGs are active.** If it happens
+   anyway: `ceph osd pool set ceph-blockpool min_size 1` activates PGs on the surviving
+   copy, unblocking the hung reads (revert to 2 as soon as the second OSD returns).
+4. **Never wrap `talosctl reboot` in a timeout/kill the client mid-stream** — the task
+   sequence aborts half-done (stopAllPods completed, reboot never ran): node left with
+   kubelet down + etcd service Finished. And once pods are stuck in D-state,
+   stopAllPods hangs → graceful reboot impossible even with `--mode force` → physical
+   power cycle is the only way out.
+5. etcd member removal + reflash works cleanly: 7110 rejoined as a voter within minutes
+   (discovery), mon-a recovered by simply letting rook recreate the deployment (the
+   fresh mon pod synced from the leader; no `ceph mon remove` needed — and note v20
+   syntax is `ceph mon remove a`, bare name).
+6. Partition map after provisioning (7110): p1 LOG 8G, p2 ETCD 16G, p3 KUBELET 64G,
+   p4 CRI 256G (= the VolumeConfig maxes), p5 = OSD (remainder, ~610G). by-id
+   `-partN` symlinks exist for partitions — usable in rook device specs.
+
+### Procedure
+
 tom-7110 first: it's the problem node (mon-a flapping 56x, was the crash-looper).
 **Never run two nodes' migrations concurrently** — wait for `ceph -s`
 `active+clean` + 3/3 mons + 3/3 etcd before starting the next.
