@@ -80,7 +80,7 @@ spec:
           - name: rook # This enables the rook module.
             enabled: true
       dashboard:
-        enabled: true
+        enabled: false # TEMP 2026-12-20: operator hangs on `ceph dashboard set-login-credentials` (tentacle changed password syntax to -i <file>); blocking OSD provisioning. Revisit after cluster recovery.
         urlPrefix: /
         ssl: false
       network:
