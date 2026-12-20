@@ -112,6 +112,13 @@ cache). Results:
 
 ## Per-node migration (suggested order: tom-7110 → tom-c86c → tom-44dd)
 
+**STATUS 2026-12-20 ~23:00 UTC: tom-7110 ✅ DONE · tom-c86c ✅ DONE · tom-44dd ⏳ PENDING.**
+7110+c86c run on NVMe system volumes (p1-p4) with OSDs on carved p5; cluster fully
+recovered (3/3 OSDs up, min_size=2, backfill converging). 44dd still on the old
+install (eMMC system, whole-disk OSD) — migrate last, using the lessons below
+(pre-wipe its NVMe BEFORE reinstalling!). Incident addendum at the bottom of this
+section covers the full outage root-cause chain.
+
 ### ⚠️ Incident lessons (2026-12-20, tom-7110 pass — apply to c86c/44dd passes)
 
 1. **Pre-wipe the NVMe before reinstalling.** The old OSD's bluestore signatures make
