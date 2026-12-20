@@ -39,7 +39,7 @@ machine:
     {% else %}
     disk: /dev/sda
     {% endif %}
-    image: factory.talos.dev/metal-installer/{{ ENV.SCHEMATIC }}:v1.14.2
+    image: factory.talos.dev/metal-installer/{{ ENV.SCHEMATIC }}:v1.14.5
     wipe: false
     grubUseUKICmdline: true
   features:
@@ -282,3 +282,64 @@ contents: |
   noatime=True
   rsize=1048576
   wsize=1048576
+---
+# System volumes on the NVMe — SHARED with Ceph, see migration runbook.
+#
+# The Turing RK1 boards boot from eMMC (~29GB state partition); each also has
+# a ~1TB NVMe that currently holds ONE whole-disk Ceph OSD (rook CephCluster
+# pins /dev/disk/by-id/nvme-* per node, useAllDevices: false, osdsPerDevice 1).
+# eMMC write latency (fsync stalls of 4-14s observed on tom-7110) starves the
+# etcd WAL and makes the control plane flake under image-pull/log churn.
+#
+# These VolumeConfig docs move ETCD, CRI (containerd state), KUBELET and LOG
+# off the EPHEMERAL (/var, eMMC) volume onto dedicated NVMe partitions carved
+# at (re)provisioning time. The ~600GiB remainder of each NVMe stays unallocated
+# for the Ceph OSD, which moves from the whole disk to a partition afterwards
+# (see runbook — the rook device spec must be updated in lockstep; leaving the
+# whole-disk by-id entry live while Talos partitions the disk would let rook
+# clobber the system volumes).
+#
+# WARNING: the backing (directory vs. dedicated partition) is fixed when a
+# volume is first provisioned and cannot be changed afterwards — these docs are
+# only honored at node (re)provisioning. Applying them to a running node is
+# rejected by the API. See provision/servonet/nvme-system-volumes-plan.md for
+# the full migration runbook (Ceph drain/purge, mon recovery, OSD re-add).
+#
+# Sizing: maxes sum to 344GiB, leaving ~610GiB/node (~1.8TiB total) for Ceph
+# against ~300GiB current raw use. Verify actual partition sizes on the first
+# migrated node (lsblk) and re-tune before the others if Talos carved less.
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: ETCD
+provisioning:
+  diskSelector:
+    match: disk.transport == 'nvme' && !system_disk
+  minSize: 8GiB
+  maxSize: 16GiB
+---
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: CRI
+provisioning:
+  diskSelector:
+    match: disk.transport == 'nvme' && !system_disk
+  minSize: 64GiB
+  maxSize: 256GiB
+---
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: KUBELET
+provisioning:
+  diskSelector:
+    match: disk.transport == 'nvme' && !system_disk
+  minSize: 16GiB
+  maxSize: 64GiB
+---
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: LOG
+provisioning:
+  diskSelector:
+    match: disk.transport == 'nvme' && !system_disk
+  minSize: 4GiB
+  maxSize: 8GiB
