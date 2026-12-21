@@ -2,11 +2,11 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: macbook-qwen38-27b-fp16
+  name: macbook-memochonk-nano-95b-a7b-preview
 spec:
-  modelName: macbook-qwen38-27b-fp16
+  modelName: macbook-memochonk-nano-95b-a7b-preview
   params:
-    model: openai/Qwen3.8-27B-oQ8e-fp16-mtp
+    model: openai/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
     apiBase: http://Tims-MacBook-Pro.lan:8899/v1
     apiKeyRef:
       name: litellm-secrets

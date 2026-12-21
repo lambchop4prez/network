@@ -6,7 +6,7 @@ metadata:
 spec:
   modelName: macbook-qwen4-35b-a3b
   params:
-    model: openai/Qwen4-35B-A3B-oQ8e-mtp
+    model: openai/Qwen4-35B-A3B-oQ6h-ngram-mtp
     apiBase: http://Tims-MacBook-Pro.lan:8899/v1
     apiKeyRef:
       name: litellm-secrets
