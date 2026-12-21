@@ -112,12 +112,15 @@ cache). Results:
 
 ## Per-node migration (suggested order: tom-7110 → tom-c86c → tom-44dd)
 
-**STATUS 2026-12-20 ~23:00 UTC: tom-7110 ✅ DONE · tom-c86c ✅ DONE · tom-44dd ⏳ PENDING.**
-7110+c86c run on NVMe system volumes (p1-p4) with OSDs on carved p5; cluster fully
-recovered (3/3 OSDs up, min_size=2, backfill converging). 44dd still on the old
-install (eMMC system, whole-disk OSD) — migrate last, using the lessons below
-(pre-wipe its NVMe BEFORE reinstalling!). Incident addendum at the bottom of this
-section covers the full outage root-cause chain.
+**STATUS 2026-12-21 ~00:30 UTC: ALL THREE NODES DONE ✅ (7110, c86c, 44dd).**
+All nodes run NVMe system volumes (p1-p4) with OSDs on carved p5; 44dd's
+pre-wipe-before-reflash gave clean first-boot provisioning (no hollow state,
+no intervention). Final state: 3/3 OSDs up, backfill converging to
+active+clean. eMMC is now boot-only on every node. The 44dd pass also
+confirmed: mon-b self-healed from empty store without deployment surgery,
+etcd re-joined fresh via discovery after member removal (no orphan member).
+Incident addendum at the bottom of this section covers the full outage
+root-cause chain and the lessons below apply to any future node work.
 
 ### ⚠️ Incident lessons (2026-12-20, tom-7110 pass — apply to c86c/44dd passes)
 
