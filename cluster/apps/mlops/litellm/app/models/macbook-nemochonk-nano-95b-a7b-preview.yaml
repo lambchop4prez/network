@@ -2,9 +2,9 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: macbook-memochonk-nano-95b-a7b-preview
+  name: macbook-nemochonk-nano-95b-a7b-preview
 spec:
-  modelName: macbook-memochonk-nano-95b-a7b-preview
+  modelName: macbook-nemochonk-nano-95b-a7b-preview
   params:
     model: openai/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
     apiBase: http://Tims-MacBook-Pro.lan:8899/v1
