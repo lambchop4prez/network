@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: docker.io/searxng/searxng
-              tag: latest@sha256:2b47da01dfc34514f5ccd2f1e20e0577393ab357647e1aeeef3154b8b34275e7
+              tag: latest@sha256:56b2e6d3c3d1ba7dc91d85404a84fadf9138e7ccb88bdd55571f2840390354e6
             env:
               # settings.yml is seeded into the writable /etc/searxng emptyDir
               # by the seed initContainer (default SEARXNG_SETTINGS_PATH), so
