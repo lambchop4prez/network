@@ -6,7 +6,6 @@ metadata:
   name: &app tuppr
   namespace: flux-system
 spec:
-  suspend: true # disabled 2026-12-20 for the NVMe migration; pending TalosUpgrade v1.14.8 + KubernetesUpgrade v1.38.0 must not run mid-migration. Re-enable: suspend false + replicaCount back.
   targetNamespace: kube-system
   commonMetadata:
     labels:
@@ -28,7 +27,6 @@ metadata:
   name: &app tuppr-versions
   namespace: flux-system
 spec:
-  suspend: true # disabled 2026-12-20 with the tuppr KS (NVMe migration)
   targetNamespace: kube-system
   dependsOn:
     - name: tuppr
