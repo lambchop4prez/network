@@ -134,3 +134,7 @@ spec:
       deletionPolicy: Delete
       isDefault: true
     cephFileSystems: []
+    # The chart's default values ship a CephObjectStore; explicitly empty it.
+    # S3/RGW is unused: no consumers in-repo, no Bucket CRs, empty pools
+    # (verified 2026-12-22). Removing the key above just exposed the default.
+    cephObjectStores: []
