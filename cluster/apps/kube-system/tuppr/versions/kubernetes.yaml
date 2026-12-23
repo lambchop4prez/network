@@ -6,8 +6,13 @@ metadata:
   name: kubernetes
 spec:
   kubernetes:
-    # renovate: datasource=docker depName=ghcr.io/siderolabs/kubelet
-    version: v1.38.0
+    # Pinned to latest v1.37.x: talos v1.14.x upgrade-k8s does NOT support the
+    # 1.37->1.38 path ("unsupported upgrade path", verified via --dry-run
+    # 2026-12-22 on v1.14.8). v1.38.0 returns when talos v1.15 stable ships
+    # (v1.15.0-rc.0 exists but is pre-production). Renovate annotation removed
+    # so it cannot re-bump to an unsupported version — restore it together
+    # with the v1.38.0 target when the time comes.
+    version: v1.37.4
   healthChecks:
     - apiVersion: postgresql.cnpg.io/v1
       kind: Cluster
