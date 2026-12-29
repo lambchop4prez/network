@@ -1,0 +1,51 @@
+---
+# Builds and publishes containers/device-plugin (the /dev/accel + /dev/dvb
+# device plugin). Mirrors the rocket-runtime workflow.
+#
+# Trigger: a `device-plugin-v*.*.*` tag, or workflow_dispatch.
+# Runs on GitHub's native arm64 runner — the image is linux/arm64, matching
+# the servonet nodes, so no QEMU emulation is needed.
+name: device-plugin
+
+on:
+  push:
+    tags:
+      - "device-plugin-v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Image version tag to publish (e.g. v0.1.0)"
+        required: false
+        default: "v0.1.0"
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/device-plugin
+    steps:
+      - name: Setup | Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and push
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          GHCR_ACTOR: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # workflow_dispatch -> its input; tag push -> the tag minus the prefix.
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME#device-plugin-}}"
+          [ -n "$version" ] || { echo "could not resolve an image version" >&2; exit 1; }
+          echo "building ${IMAGE}:${version}"
+          docker build --tag "${IMAGE}:${version}" containers/device-plugin
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_ACTOR" --password-stdin
+          docker push "${IMAGE}:${version}"
+          echo "published ${IMAGE}:${version}"

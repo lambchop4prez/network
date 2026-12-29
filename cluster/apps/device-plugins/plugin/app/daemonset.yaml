@@ -1,0 +1,94 @@
+---
+# servonet device plugin — exposes host hardware to pods as schedulable
+# extended resources so workloads can drop privileged: true + hostPath:
+#
+#   servonet/accel  ->  /dev/accel/accel*   (RK3588 NPU, accel/rocket driver)
+#   servonet/dvb    ->  /dev/dvb/adapter*   (one device per adapter; all of
+#                        its frontend/demux/dvr/ca nodes are injected together)
+#
+# One container per resource (the plugin registers one resource name per
+# kubelet socket). Nodes without a given device simply register zero devices
+# for it — no nodeSelector needed, and hotplugged adapters are picked up on
+# the next rescan.
+#
+# Source: containers/device-plugin (built by .github/workflows/device-plugin.yaml).
+# The image must exist before this applies: push tag device-plugin-v0.1.0 to
+# trigger the build, or the pods will ImagePullBackOff until then.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: servonet-device-plugin
+  namespace: device-plugins
+  labels:
+    app.kubernetes.io/name: servonet-device-plugin
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: servonet-device-plugin
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: servonet-device-plugin
+    spec:
+      priorityClassName: system-node-critical
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: accel
+          image: ghcr.io/lambchop4prez/device-plugin:v0.1.0
+          args:
+            - --resource=accel
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: dev
+              mountPath: /dev
+              readOnly: true
+            - name: kubelet-device-plugins
+              mountPath: /var/lib/kubelet/device-plugins
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+        - name: dvb
+          image: ghcr.io/lambchop4prez/device-plugin:v0.1.0
+          args:
+            - --resource=dvb
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: dev
+              mountPath: /dev
+              readOnly: true
+            - name: kubelet-device-plugins
+              mountPath: /var/lib/kubelet/device-plugins
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: dev
+          hostPath:
+            path: /dev
+            type: Directory
+        - name: kubelet-device-plugins
+          hostPath:
+            path: /var/lib/kubelet/device-plugins
+            type: Directory

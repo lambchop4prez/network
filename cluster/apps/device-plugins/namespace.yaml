@@ -1,0 +1,12 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: device-plugins
+  labels:
+    # The plugin enumerates host /dev and writes its kubelet socket under
+    # /var/lib/kubelet/device-plugins; hostPath is forbidden by the
+    # cluster-default "baseline" PodSecurity level. Same opt-in as
+    # monitoring / lab / tv / rook-ceph. The workloads it *serves* do not
+    # need privileged — that is the point of this plugin.
+    pod-security.kubernetes.io/enforce: privileged
