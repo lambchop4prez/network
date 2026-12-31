@@ -46,6 +46,12 @@ spec:
       restartPolicy: Never
       nodeSelector:
         npu.rocket-stack/enabled: "true"
+      securityContext:
+        # servonet/accel device ownership follows the pod securityContext;
+        # fsGroup makes the models PVC writable by the non-root process.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
       containers:
         - name: bench
           image: ghcr.io/lambchop4prez/rocket-runtime:v0.2.0
@@ -83,17 +89,17 @@ spec:
               echo "BENCH DONE (status=$status)"
               exit "$status"
           securityContext:
-            privileged: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            limits:
+              # NPU via the servonet device plugin — no privileged container.
+              servonet/accel: 1
           volumeMounts:
             - name: models
               mountPath: /models
-            - name: dev-accel
-              mountPath: /dev/accel
       volumes:
         - name: models
           persistentVolumeClaim:
             claimName: embed-lab-models
-        - name: dev-accel
-          hostPath:
-            path: /dev/accel
-            type: Directory

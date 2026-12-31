@@ -1,10 +1,10 @@
 ---
 # NPU-accelerated embedding server for the RK1 lab.
 #
-# Mirrors eburgueno/chat-rk1's Talos pattern: bind the host /dev/accel into a
-# privileged container and point GGML_BACKEND_PATH at the rocket backend. The
-# node must carry the npu.rocket-stack/enabled=true label (the servonet nodes
-# already ship the siderolabs/rockchip-rknn extension).
+# NPU access via the servonet device plugin (resources.limits servonet/accel)
+# — no privileged container or hostPath mount. GGML_BACKEND_PATH points at the
+# rocket backend. The node must carry the npu.rocket-stack/enabled=true label
+# (the servonet nodes already ship the siderolabs/rockchip-rknn extension).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,6 +31,13 @@ spec:
     spec:
       nodeSelector:
         npu.rocket-stack/enabled: "true"
+      securityContext:
+        # servonet/accel device ownership follows the pod securityContext
+        # (containerd device_ownership_from_security_context); fsGroup makes
+        # the models PVC writable by the non-root process.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
       initContainers:
         - name: fetch-model
           # Built by .github/workflows/rocket-runtime.yaml — the upstream
@@ -65,14 +72,12 @@ spec:
             - name: http
               containerPort: 8080
           securityContext:
-            # Needed to open /dev/accel/accel*. Narrow to a device-cgroup rule
-            # or a DRM-accel device plugin if the policy ever tightens.
-            privileged: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           volumeMounts:
             - name: models
               mountPath: /models
-            - name: dev-accel
-              mountPath: /dev/accel
           # /health is 503 while the model loads and 200 once serving.
           startupProbe:
             httpGet:
@@ -96,6 +101,8 @@ spec:
               cpu: "2"
               memory: 4Gi
             limits:
+              # NPU via the servonet device plugin — no privileged container.
+              servonet/accel: 1
               # Headroom for the larger Qwen3-Embedding-4B/8B Q4 GGUFs; the
               # default 0.6B Q8_0 needs well under 2 GiB.
               memory: 12Gi
@@ -103,7 +110,3 @@ spec:
         - name: models
           persistentVolumeClaim:
             claimName: embed-lab-models
-        - name: dev-accel
-          hostPath:
-            path: /dev/accel
-            type: Directory
