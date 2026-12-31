@@ -5,4 +5,5 @@ kind: Kustomization
 resources:
   - ./httproute.yaml
   - ./helmrelease.yaml
+  - ./kanidm-oauth2client.yaml
   - ./ocirepository.yaml

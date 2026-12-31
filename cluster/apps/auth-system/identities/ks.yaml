@@ -1,0 +1,41 @@
+---
+# Source for the private identities repo (Kanidm persons + groups). Authenticated
+# with a dedicated read-only deploy key; the secret (identities-deploy-key)
+# lives in flux-system alongside this source. SSH URL scheme matches the
+# deploy-key credential type.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: identities
+  namespace: flux-system
+spec:
+  interval: 1h
+  ref:
+    name: refs/heads/main
+  secretRef:
+    name: identities-deploy-key
+  timeout: 60s
+  url: ssh://git@github.com/lambchop4prez/identities.git
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app identities
+  namespace: flux-system
+spec:
+  targetNamespace: auth-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  interval: 10m
+  path: ./
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: identities
+  wait: true
+  # The person/group CRs are reconciled by kaniop against the Kanidm instance,
+  # which the `kanidm` Kustomization (itself dependsOn kaniop) provisions.
+  dependsOn:
+    - name: kanidm

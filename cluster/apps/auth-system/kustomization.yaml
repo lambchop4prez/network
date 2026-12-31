@@ -8,3 +8,4 @@ resources:
   - ./pocket-id/ks.yaml
   # - ./tinyauth/ks.yaml
   - ./kanidm/ks.yaml
+  - ./identities/ks.yaml

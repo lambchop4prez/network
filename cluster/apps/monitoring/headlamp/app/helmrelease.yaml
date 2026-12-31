@@ -13,6 +13,28 @@ spec:
     replicaCount: 1
     config:
       watchPlugins: true
+      # OIDC via Kanidm. kaniop manages the client + secret
+      # (headlamp-kanidm-oauth2-credentials, monitoring namespace); Headlamp
+      # consumes it via envFrom — it carries OIDC_CLIENT_ID / OIDC_CLIENT_SECRET
+      # (see kanidm-oauth2client.yaml in this directory). The non-secret OIDC
+      # config is supplied via `env` below, since kaniop only secrets the
+      # client credentials.
+      oidc:
+        externalSecret:
+          enabled: true
+          name: headlamp-kanidm-oauth2-credentials
+          # OIDC_SCOPES is supplied via `env` below; the chart renders
+          # -oidc-scopes=$(OIDC_SCOPES), which Kubernetes expands at container
+          # start, so the flag resolves even though the secret lacks the key.
+          hasScopes: true
+
+    env:
+      - name: OIDC_ISSUER_URL
+        value: https://idm.servonet.lan
+      - name: OIDC_SCOPES
+        value: "openid profile email groups"
+      - name: OIDC_CALLBACK_URL
+        value: https://k8s.servonet.lan/oidc-callback
 
     ingress:
       enabled: false

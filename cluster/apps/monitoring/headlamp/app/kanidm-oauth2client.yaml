@@ -1,0 +1,40 @@
+---
+# Kanidm OAuth2 client for Headlamp (built-in OIDC — no route-based extAuth).
+#
+# Group-gated access is enforced at the IdP: only members of `headlamp-users`
+# are granted the scopes below, and Kanidm fails authorization when a requested
+# scope is not granted — so users outside the group cannot obtain a token.
+# The group and its members live in the private identity repo (persons/PII and
+# group membership never belong in this public repo); only this client, whose
+# scopeMap references the group by name, lives here.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: headlamp
+  namespace: monitoring
+spec:
+  # Kanidm instance lives in auth-system; the client (and the secret kaniop
+  # creates for it) must sit in Headlamp's namespace, so this is a
+  # cross-namespace reference.
+  kanidmRef:
+    name: sso
+    namespace: auth-system
+  displayname: Headlamp
+  # Landing page (Kanidm application portal) and the OAuth redirect target.
+  # Headlamp's backend expects the auth redirect at /oidc-callback.
+  origin: https://k8s.servonet.lan
+  redirectUrl:
+    - https://k8s.servonet.lan/oidc-callback
+  # OIDC clients MUST include `openid` or they will not work.
+  scopeMap:
+    - group: headlamp-users
+      scopes: [openid, profile, email, groups]
+  # kaniop creates secret `headlamp-kanidm-oauth2-credentials` (confidential
+  # client) with canonical keys CLIENT_ID / CLIENT_SECRET. Headlamp consumes
+  # that secret via envFrom, so alias the keys to the OIDC_* env names
+  # Headlamp reads. `public` stays false (confidential) and is immutable.
+  secretKeyAliases:
+    clientId:
+      - OIDC_CLIENT_ID
+    clientSecret:
+      - OIDC_CLIENT_SECRET
