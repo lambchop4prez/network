@@ -306,51 +306,58 @@ func (s *server) register(kubeletSocket string) error {
 	return err
 }
 
-// run is the supervisor loop: start server, register, then wait for the
-// kubelet to go away (ListAndWatch stream end) or for registration to fizzle.
-// Any of those tears everything down and re-registers from scratch.
+// run keeps the plugin server (and its socket) up for the pod's lifetime and
+// drives registration. The socket must NOT be torn down on a rejected
+// registration: the kubelet may still hold a stale registration for this
+// socket path (e.g. right after a plugin rollout) and rejects re-registration
+// with "device plugin already connected", while its in-flight Allocate calls
+// keep dialing the socket. Deleting the socket between retries breaks those
+// calls ("no such file or directory" → pods fail with UnexpectedAdmissionError).
+// So: start once, keep it up, and retry registration in the background.
 func (s *server) run(ctx context.Context, kubeletSocket string) error {
-	backoff := time.Second
+	if err := s.start(); err != nil {
+		return fmt.Errorf("plugin server: %w", err)
+	}
+	defer s.stop()
+
+	// Keep the device map fresh independent of ListAndWatch so Allocate can
+	// serve current devices even when the kubelet never opens a watch stream
+	// (it may still be running off a stale registration for this socket).
+	go s.scanLoop(ctx)
+
+	regBackoff := time.Second
 	for {
 		s.resetWatch()
 		w := s.currentWatch()
 
-		if err := s.start(); err != nil {
-			log.Printf("plugin server start failed: %v", err)
-			if !sleepCtx(ctx, backoff) {
-				return ctx.Err()
-			}
-			backoff = min(backoff*2, 30*time.Second)
-			continue
-		}
 		if err := s.register(kubeletSocket); err != nil {
-			log.Printf("registration with kubelet failed: %v", err)
-			s.stop()
-			if !sleepCtx(ctx, backoff) {
+			// Rejected — e.g. "device plugin already connected" while the
+			// kubelet holds a stale registration for this socket path. Keep
+			// the server up so allocations keep working; retry with backoff.
+			log.Printf("registration failed (%v); keeping server up", err)
+			select {
+			case <-ctx.Done():
 				return ctx.Err()
+			case <-time.After(regBackoff):
 			}
-			backoff = min(backoff*2, 30*time.Second)
+			regBackoff = min(regBackoff*2, 30*time.Second)
 			continue
 		}
 		log.Printf("registered %s on %s", s.cfg.resource, s.socketPath)
-		backoff = time.Second
+		regBackoff = time.Second
 
-		// Phase 1: the kubelet should open a ListAndWatch stream promptly
-		// after registering. If it never does, tear down and try again.
+		// Registration accepted: wait for the kubelet to open the
+		// ListAndWatch stream, then wait for that stream to end (kubelet
+		// restart or pod shutdown) before re-registering. Never tear a
+		// healthy stream down on a timer.
 		select {
 		case <-ctx.Done():
-			s.stop()
 			return ctx.Err()
 		case <-w.ended:
 			log.Printf("ListAndWatch stream ended; re-registering")
 		case <-w.started:
-			// Phase 2: healthy stream — wait for it to end. Never tear a
-			// healthy plugin down on a timer: that strands the kubelet's
-			// registration ("device plugin already connected") and spams
-			// re-registration failures until it reaps the stale entry.
 			select {
 			case <-ctx.Done():
-				s.stop()
 				return ctx.Err()
 			case <-w.ended:
 				log.Printf("ListAndWatch stream ended; re-registering")
@@ -358,25 +365,21 @@ func (s *server) run(ctx context.Context, kubeletSocket string) error {
 		case <-time.After(watchStartTimeout):
 			log.Printf("no ListAndWatch after registration; re-registering")
 		}
-		s.stop()
-		// Give the kubelet a moment to reap the stale plugin connection
-		// before re-registering against the same socket path.
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
 	}
 }
 
-func sleepCtx(ctx context.Context, d time.Duration) bool {
-	t := time.NewTimer(d)
+// scanLoop refreshes the device map on a ticker so Allocate can serve current
+// devices even when no ListAndWatch stream is open.
+func (s *server) scanLoop(ctx context.Context) {
+	t := time.NewTicker(defaultRescan)
 	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return false
-	case <-t.C:
-		return true
+	for {
+		s.rescan()
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
 	}
 }
 
