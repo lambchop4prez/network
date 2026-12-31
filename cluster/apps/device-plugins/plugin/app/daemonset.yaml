@@ -12,7 +12,7 @@
 # the next rescan.
 #
 # Source: containers/device-plugin (built by .github/workflows/device-plugin.yaml).
-# The image must exist before this applies: push tag device-plugin-v0.1.1 to
+# The image must exist before this applies: push tag device-plugin-v0.1.2 to
 # trigger the build, or the pods will ImagePullBackOff until then.
 apiVersion: apps/v1
 kind: DaemonSet
@@ -42,7 +42,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: accel
-          image: ghcr.io/lambchop4prez/device-plugin:v0.1.1
+          image: ghcr.io/lambchop4prez/device-plugin:v0.1.2
           args:
             - --resource=accel
           securityContext:
@@ -63,7 +63,7 @@ spec:
             limits:
               memory: 128Mi
         - name: dvb
-          image: ghcr.io/lambchop4prez/device-plugin:v0.1.1
+          image: ghcr.io/lambchop4prez/device-plugin:v0.1.2
           args:
             - --resource=dvb
           securityContext:
