@@ -4,7 +4,7 @@ kind: Namespace
 metadata:
   name: lab
   labels:
-    # The embedding lab binds the host NPU device (/dev/accel) into a
-    # privileged container, which the cluster-default "baseline" PodSecurity
-    # level forbids. Same opt-in as rook-ceph / monitoring / tv.
-    pod-security.kubernetes.io/enforce: privileged
+    # Host-device access goes through the servonet device plugin
+    # (resources.limits servonet/accel), so nothing here needs privileged.
+    # Enforce baseline so privileged / hostPath workloads can't sneak back in.
+    pod-security.kubernetes.io/enforce: baseline
