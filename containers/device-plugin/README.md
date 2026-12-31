@@ -67,7 +67,13 @@ device-plugin gRPC API. **The workloads it serves do not need privileged.**
       deviceplugin v1beta1 API v0.38.0)
 - [x] Resource names accepted by the cluster's admission webhook
       (`servonet/accel`, `servonet/dvb` — server dry-run)
-- [ ] Image published + DaemonSet registered with kubelet (`Allocatable`
-      appears on nodes) — pending first CI build
-- [ ] Lab/tvheadend workloads switched off `privileged` onto the new
-      resources — pending registration verification
+- [x] Image published + DaemonSet registered with kubelet — v0.1.0 live on all
+      3 nodes; `servonet/accel: 1` allocatable on the RK1s (DVB `0` until
+      hardware is attached)
+- [x] Re-registration churn diagnosed + fixed (v0.1.1): the unconditional
+      2-minute fizzle timer tore down healthy ListAndWatch streams and stranded
+      the kubelet registration ("device plugin already connected"); the timer
+      now only fires when the stream never starts. Image build pending.
+- [ ] Lab workloads switched off `privileged` onto `servonet/accel` —
+      manifests updated, pending v0.1.1 rollout + verification
+- [ ] tvheadend switched onto `servonet/dvb` — pending DVB hardware + Phase 3

@@ -121,11 +121,14 @@ func enumerate(kind, baseDir string) []device {
 	return out
 }
 
-// watchState carries the per-registration-cycle channel that ListAndWatch
-// closes when its stream ends (kubelet restart or pod shutdown).
+// watchState carries the per-registration-cycle channels that ListAndWatch
+// signals: started fires when the kubelet opens the stream, ended fires when
+// the stream terminates (kubelet restart, pod shutdown, or our teardown).
 type watchState struct {
-	ended chan struct{}
-	once  sync.Once
+	started     chan struct{}
+	startedOnce sync.Once
+	ended       chan struct{}
+	endedOnce   sync.Once
 }
 
 type server struct {
@@ -166,7 +169,7 @@ func (s *server) rescan() map[string]device {
 
 func (s *server) GetDevicePluginOptions(_ context.Context, _ *pluginapi.Empty) (*pluginapi.DevicePluginOptions, error) {
 	return &pluginapi.DevicePluginOptions{
-		PreStartRequired:               false,
+		PreStartRequired:                false,
 		GetPreferredAllocationAvailable: false,
 	}, nil
 }
@@ -178,7 +181,8 @@ func (s *server) GetPreferredAllocation(_ context.Context, _ *pluginapi.Preferre
 
 func (s *server) ListAndWatch(_ *pluginapi.Empty, stream grpc.ServerStreamingServer[pluginapi.ListAndWatchResponse]) error {
 	w := s.currentWatch()
-	defer w.once.Do(func() { close(w.ended) })
+	w.startedOnce.Do(func() { close(w.started) })
+	defer w.endedOnce.Do(func() { close(w.ended) })
 
 	ctx := stream.Context()
 	ticker := time.NewTicker(defaultRescan)
@@ -240,7 +244,10 @@ func (s *server) currentWatch() *watchState {
 func (s *server) resetWatch() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.watch = &watchState{ended: make(chan struct{})}
+	s.watch = &watchState{
+		started: make(chan struct{}),
+		ended:   make(chan struct{}),
+	}
 }
 
 func (s *server) start() error {
@@ -328,16 +335,37 @@ func (s *server) run(ctx context.Context, kubeletSocket string) error {
 		log.Printf("registered %s on %s", s.cfg.resource, s.socketPath)
 		backoff = time.Second
 
+		// Phase 1: the kubelet should open a ListAndWatch stream promptly
+		// after registering. If it never does, tear down and try again.
 		select {
 		case <-ctx.Done():
 			s.stop()
 			return ctx.Err()
 		case <-w.ended:
 			log.Printf("ListAndWatch stream ended; re-registering")
+		case <-w.started:
+			// Phase 2: healthy stream — wait for it to end. Never tear a
+			// healthy plugin down on a timer: that strands the kubelet's
+			// registration ("device plugin already connected") and spams
+			// re-registration failures until it reaps the stale entry.
+			select {
+			case <-ctx.Done():
+				s.stop()
+				return ctx.Err()
+			case <-w.ended:
+				log.Printf("ListAndWatch stream ended; re-registering")
+			}
 		case <-time.After(watchStartTimeout):
 			log.Printf("no ListAndWatch after registration; re-registering")
 		}
 		s.stop()
+		// Give the kubelet a moment to reap the stale plugin connection
+		// before re-registering against the same socket path.
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
 	}
 }
 
