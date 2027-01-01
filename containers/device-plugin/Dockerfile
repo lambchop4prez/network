@@ -11,7 +11,7 @@
 # for usage.
 
 ARG GO_VERSION=1.27
-ARG BASE=alpine:3.22
+ARG BASE=alpine:3.25
 
 # ---- build ------------------------------------------------------------------
 FROM golang:${GO_VERSION}-alpine AS build
