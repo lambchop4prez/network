@@ -1242,10 +1242,10 @@ url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/87
 provenance = "github-attestations"
 
 [[tools."npm:renovate"]]
-version = "45.56.2"
-aube = { path = ".mise/locks/npm-renovate/45.56.2~aa673d8d", digest = "sha256:75ab13227643d9c6f979070aabb472392bab0ebafd831d9b1d95ac5dc39c7ae3" }
+version = "45.61.0"
+aube = { path = ".mise/locks/npm-renovate/45.61.0~aa673d8d", digest = "sha256:27a0358bce5ffd18d6ca378cf5aafb96f52df0657d82bdb3d8377983f6bc99f7" }
 backend = "npm:renovate"
-specifiers = ["45.56.2"]
+specifiers = ["45.61.0"]
 
 [tools."npm:renovate".options]
 trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
