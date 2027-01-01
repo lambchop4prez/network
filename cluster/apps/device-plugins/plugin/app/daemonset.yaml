@@ -42,7 +42,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: accel
-          image: ghcr.io/lambchop4prez/device-plugin:v0.1.2
+          image: ghcr.io/lambchop4prez/device-plugin:v0.1.3
           args:
             - --resource=accel
           securityContext:
@@ -63,7 +63,7 @@ spec:
             limits:
               memory: 128Mi
         - name: dvb
-          image: ghcr.io/lambchop4prez/device-plugin:v0.1.2
+          image: ghcr.io/lambchop4prez/device-plugin:v0.1.3
           args:
             - --resource=dvb
           securityContext:
