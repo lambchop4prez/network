@@ -32,7 +32,7 @@ postinstall = "just setup"
 "aqua:mitsuhiko/minijinja" = "3.1.0"
 "aqua:crate-ci/typos" = "1.54.0"
 fnox = "1.55.0"
-rust = "1.97.1"
+rust = "1.101.0"
 oxfmt = "0.75.0"
 lefthook = "2.3.3"
 # @yarnpkg/libzip@3.2.2 (transitive, Yarn support unused here) lacks provenance; published manually by arcanis. Review/remove exclusion if republished with provenance.
