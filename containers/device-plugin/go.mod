@@ -3,7 +3,7 @@ module github.com/lambchop4prez/device-plugin
 go 1.27.0
 
 require (
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 	k8s.io/kubelet v0.38.0
 )
 
