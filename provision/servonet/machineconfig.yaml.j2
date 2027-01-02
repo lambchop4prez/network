@@ -141,6 +141,15 @@ cluster:
       enable-aggregator-routing: "true"
       feature-gates: MutatingAdmissionPolicy=true
       runtime-config: admissionregistration.k8s.io/v1beta1=true
+      # OIDC authn via Kanidm for Headlamp. Kanidm's issuer is per-client:
+      # tokens for the `headlamp` OAuth2 client carry
+      # iss=https://idm.servonet.lan/oauth2/openid/headlamp, aud=headlamp.
+      # preferred_username is the bare username (preferShortUsername on the
+      # client); the groups scope emits group SPNs (uuid and spn).
+      oidc-issuer-url: "https://idm.servonet.lan/oauth2/openid/headlamp"
+      oidc-client-id: "headlamp"
+      oidc-username-claim: "preferred_username"
+      oidc-groups-claim: "groups"
     admissionControl:
       - name: PodSecurity
         configuration:

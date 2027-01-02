@@ -20,6 +20,9 @@ spec:
     name: sso
     namespace: auth-system
   displayname: Headlamp
+  # Emit the bare username (tmc) in preferred_username instead of the full SPN
+  # (tmc@idm.servonet.lan) — cleaner identities in the k8s audit log.
+  preferShortUsername: true
   # Landing page (Kanidm application portal) and the OAuth redirect target.
   # Headlamp's backend expects the auth redirect at /oidc-callback.
   origin: https://k8s.servonet.lan

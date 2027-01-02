@@ -1,0 +1,18 @@
+---
+# Grants cluster read-only access to Kanidm OIDC users in the headlamp-users
+# group. Kanidm's `groups` scope emits group SPNs, so the subject is the group's
+# SPN (headlamp-users@idm.servonet.lan). Only headlamp-users can obtain a token
+# at all — the OAuth2 client's scopeMap gates authorization at the IdP — so this
+# binding is the K8s-side counterpart: authenticated + group-matched => read-only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-oidc-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: headlamp-readonly
+subjects:
+  - kind: Group
+    name: headlamp-users@idm.servonet.lan
+    apiGroup: rbac.authorization.k8s.io
