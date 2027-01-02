@@ -29,7 +29,7 @@ spec:
           main:
             image:
               repository: ghcr.io/tvheadend/tvheadend
-              tag: latest@sha256:267430bf81ee4b2fce0bbd79e92bc7ba3935e5fc26ff44f610a8963f0bbc744a
+              tag: latest@sha256:cc7ed79a073a33bd67328e17861d0e705e8b6f7be9568c590ed64a35f926ec4d
             args:
               - --config
               - /var/lib/tvheadend
