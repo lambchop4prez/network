@@ -1,0 +1,29 @@
+---
+# Read-only cluster role for the Headlamp service account.
+#
+# The headlamp chart binds its ServiceAccount to `clusterRoleBinding.clusterRoleName`
+# (chart default: cluster-admin). The HelmRelease points that at this role so a
+# Headlamp login can READ cluster state but never mutate it — a compromised or
+# malicious headlamp-users member gets visibility, not control.
+#
+# NOTE: get/list/watch on "*" includes reading Secrets — that is inherent to a
+# cluster-wide read-only dashboard role. If secret visibility is unwanted, swap
+# to the built-in `view` ClusterRole (narrower, namespace-scoped) instead.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: headlamp-readonly
+  labels:
+    app.kubernetes.io/name: headlamp
+rules:
+  # Read everything (workloads, nodes, namespaces, CRDs, custom resources…).
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  # Pod logs (subresource) for the log view.
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get", "list"]
+  # API discovery + health so the dashboard can enumerate resources.
+  - nonResourceURLs: ["/api", "/api/*", "/apis", "/apis/*", "/healthz", "/healthz/*", "/version"]
+    verbs: ["get"]

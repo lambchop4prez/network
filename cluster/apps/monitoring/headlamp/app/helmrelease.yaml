@@ -36,6 +36,15 @@ spec:
       - name: OIDC_CALLBACK_URL
         value: https://k8s.servonet.lan/oidc-callback
 
+    # Bind the Headlamp SA to a read-only ClusterRole instead of the chart's
+    # default cluster-admin (role defined in readonly-clusterrole.yaml). An
+    # explicit `create` also bypasses the chart's binding-migration state
+    # machine, which otherwise fails the upgrade when it can't correlate the
+    # previously-managed binding.
+    clusterRoleBinding:
+      create: true
+      clusterRoleName: headlamp-readonly
+
     ingress:
       enabled: false
 
@@ -56,7 +65,7 @@ spec:
           - name: KUBERNETES_SERVICE_PORT
             value: "6443"
           - name: KUBECONFIG
-            value: /home/headlamp/.config/Headlamp/kubeconfigs/config
+            value: /tmp/.config/Headlamp/kubeconfigs/config
         image: ghcr.io/dtzar/helm-kubectl:4.3
         name: create-kubeconfig
         securityContext:
@@ -69,12 +78,12 @@ spec:
           runAsNonRoot: true
           runAsUser: 100
         volumeMounts:
-          - mountPath: /home/headlamp/.config/Headlamp/kubeconfigs
+          - mountPath: /tmp/.config/Headlamp/kubeconfigs
             name: kubeconfig
             readOnly: false
 
     volumeMounts:
-      - mountPath: "/home/headlamp/.config/Headlamp/kubeconfigs/"
+      - mountPath: "/tmp/.config/Headlamp/kubeconfigs/"
         name: kubeconfig
         readOnly: true
     volumes:
