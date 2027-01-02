@@ -23,6 +23,13 @@ spec:
   # Emit the bare username (tmc) in preferred_username instead of the full SPN
   # (tmc@idm.servonet.lan) — cleaner identities in the k8s audit log.
   preferShortUsername: true
+  # The kube-apiserver OIDC authenticator verifies RS256-signed ID tokens only
+  # (hardcoded — ES256/ECDSA is rejected with "id token signed with unsupported
+  # algorithm"). Kanidm signs with ES256 by default, so enable legacy RSA
+  # crypto for this client so it issues RS256 ID tokens the apiserver accepts.
+  # Per-client: other Kanidm clients keep ES256. In this mode Kanidm offers no
+  # ES256 for this client at all.
+  jwtLegacyCryptoEnable: true
   # Landing page (Kanidm application portal) and the OAuth redirect target.
   # Headlamp's backend expects the auth redirect at /oidc-callback.
   origin: https://k8s.servonet.lan
