@@ -38,6 +38,12 @@ spec:
         value: "openid profile email groups"
       - name: OIDC_CALLBACK_URL
         value: https://k8s.servonet.lan/oidc-callback
+      # Kanidm enforces PKCE per client; Headlamp v0.47.0 supports it. This env
+      # makes the chart render -oidc-use-pkce=$(OIDC_USE_PKCE) so the authorize
+      # request carries a code challenge — without it Kanidm rejects with
+      # InvalidState ("No PKCE code challenge ... enforced PKCE mode").
+      - name: OIDC_USE_PKCE
+        value: "true"
       # Trust the step-ca root for OIDC discovery at idm.servonet.lan (node
       # trust does not apply in-container). Headlamp's backend is Go, so
       # SSL_CERT_FILE is its trust-store override. Plugins ship catalog-
