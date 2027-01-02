@@ -29,8 +29,11 @@ spec:
           hasScopes: true
 
     env:
+      # Kanidm serves OIDC per-client: the issuer (and its discovery doc) live
+      # under /oauth2/openid/<client_id>/ — a bare root issuer 404s. Reference
+      # the kaniop-generated client_id from the envFrom secret via expansion.
       - name: OIDC_ISSUER_URL
-        value: https://idm.servonet.lan
+        value: https://idm.servonet.lan/oauth2/openid/$(OIDC_CLIENT_ID)
       - name: OIDC_SCOPES
         value: "openid profile email groups"
       - name: OIDC_CALLBACK_URL
