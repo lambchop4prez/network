@@ -8,3 +8,4 @@ resources:
   - ./kanidm-oauth2client.yaml
   - ./ocirepository.yaml
   - ./readonly-clusterrole.yaml
+  - ./ca-bundle.yaml

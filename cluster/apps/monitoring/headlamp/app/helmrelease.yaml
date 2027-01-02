@@ -35,6 +35,12 @@ spec:
         value: "openid profile email groups"
       - name: OIDC_CALLBACK_URL
         value: https://k8s.servonet.lan/oidc-callback
+      # Trust the step-ca root for OIDC discovery at idm.servonet.lan (node
+      # trust does not apply in-container). Headlamp's backend is Go, so
+      # SSL_CERT_FILE is its trust-store override. Plugins ship catalog-
+      # installed in the image, so there is no runtime public-CA dependency.
+      - name: SSL_CERT_FILE
+        value: /etc/headlamp/ca/ca.crt
 
     # Bind the Headlamp SA to a read-only ClusterRole instead of the chart's
     # default cluster-admin (role defined in readonly-clusterrole.yaml). An
@@ -86,9 +92,15 @@ spec:
       - mountPath: "/tmp/.config/Headlamp/kubeconfigs/"
         name: kubeconfig
         readOnly: true
+      - mountPath: /etc/headlamp/ca
+        name: ca-bundle
+        readOnly: true
     volumes:
       - name: kubeconfig
         emptyDir: {}
+      - name: ca-bundle
+        configMap:
+          name: headlamp-ca-bundle
 
     pluginsManager:
       enabled: true
