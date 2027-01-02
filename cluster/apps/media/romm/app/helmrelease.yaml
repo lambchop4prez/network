@@ -17,8 +17,8 @@ spec:
         pod:
           securityContext:
             runAsUser: 1000
-            runAsGroup: 1000
-            fsGroup: 1000
+            runAsGroup: 1001
+            fsGroup: 1001
             # s6-overlay single-uid mode: the image ships /run as 0777 and the
             # S6_YES_... env var below lets it boot non-root on a uid-0 /run.
             runAsNonRoot: true
