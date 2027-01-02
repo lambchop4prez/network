@@ -13,3 +13,4 @@ resources:
   - ./qbittorrent/ks.yaml
   - ./qui/ks.yaml
   - ./seerr/ks.yaml
+  - ./romm/ks.yaml

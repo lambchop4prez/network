@@ -1,0 +1,133 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: romm
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: romm
+  values:
+    controllers:
+      romm:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            # s6-overlay single-uid mode: the image ships /run as 0777 and the
+            # S6_YES_... env var below lets it boot non-root on a uid-0 /run.
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        containers:
+          romm:
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            image:
+              repository: ghcr.io/rommapp/romm
+              tag: 5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
+            env:
+              TZ: America/Detroit
+              S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES: "1"
+              ROMM_BASE_URL: http://romm.servonet.lan
+              ROMM_DB_DRIVER: postgresql
+              DB_HOST: romm-postgres17-rw.media.svc.servonet.lan
+              DB_PORT: "5432"
+              DB_NAME: romm
+              DB_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-pg-secret
+                    key: username
+              DB_PASSWD:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-pg-secret
+                    key: password
+              ROMM_AUTH_SECRET_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-secret
+                    key: ROMM_AUTH_SECRET_KEY
+              # External Valkey/Redis: setting REDIS_HOST makes the image skip
+              # its internal valkey-server (see the s6 romm-valkey run script),
+              # so the dragonfly-component cache replaces it.
+              REDIS_HOST: romm-dragonfly.media.svc.servonet.lan
+              REDIS_PORT: "6379"
+            probes:
+              # Migrations run before the app serves; /api/heartbeat is the
+              # unauthenticated endpoint at this version (5.5.2).
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/heartbeat
+                    port: 8080
+                  periodSeconds: 10
+                  failureThreshold: 60
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/heartbeat
+                    port: 8080
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/heartbeat
+                    port: 8080
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                # Library scans spike memory (upstream recommends up to 4Gi).
+                memory: 4Gi
+    service:
+      romm:
+        controller: romm
+        ports:
+          http:
+            port: &port 8080
+    route:
+      romm:
+        hostnames:
+          - romm.servonet.lan
+        parentRefs:
+          - name: envoy-internal
+            namespace: networking
+        rules:
+          - backendRefs:
+              - identifier: romm
+                port: http
+            timeouts:
+              # Multi-GB ROM uploads must not hit the default route timeout.
+              request: 0s
+    persistence:
+      romm:
+        # volsync-component PVC (ceph-block): /romm holds config, resources
+        # (covers/screenshots) and assets (saves/states). Backed up by kopia.
+        existingClaim: romm
+        advancedMounts:
+          romm:
+            romm:
+              - path: /romm
+      library:
+        # ROM library on the NAS dataset (ReadWriteMany, like tv/movies).
+        existingClaim: nas-games
+        advancedMounts:
+          romm:
+            romm:
+              - path: /romm/library
